@@ -8,6 +8,7 @@ from acp.memory import Memory
 from acp.providers import MockProvider, Response
 from acp.router import Router, complexity
 from acp.tools import ToolError, default_registry
+from acp.tracing import Tracer
 from acp.workflow import Workflow
 
 
@@ -104,6 +105,19 @@ def test_workflow_resumes_after_failure():
     fail["on"] = False
     assert Workflow("r1", [("a", a), ("b", b)], db=db).run() == 2
     assert calls == {"a": 1, "b": 2}      # step a was not re-run
+
+
+def test_tracer_writes_one_json_line_per_event_and_totals_cost(tmp_path):
+    import json
+    path = tmp_path / "trace.jsonl"
+    tracer = Tracer(str(path))
+    tracer.log("model", cost=0.001)
+    tracer.log("tool", name="lookup")          # no cost field counts as zero
+    tracer.log("model", cost=0.0005)
+    lines = [json.loads(line) for line in path.read_text().splitlines()]
+    assert [e["kind"] for e in lines] == ["model", "tool", "model"]
+    assert tracer.count("model") == 2
+    assert tracer.total_cost() == 0.0015
 
 
 def test_evals_all_pass():

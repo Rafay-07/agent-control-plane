@@ -21,7 +21,7 @@ Built as a learning project on agent reliability. Real providers plug in by subc
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q        # 11 tests
+python -m pytest -q        # 12 tests
 python -m acp.evals        # 6 evaluation cases
 ```
 
