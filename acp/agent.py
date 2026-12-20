@@ -9,6 +9,8 @@ MAX_STEPS = 5
 
 
 class Agent:
+    """Runs one user message through guardrails, routing, the model and tools."""
+
     def __init__(self, router: Router, tools: ToolRegistry, memory: Memory | None = None,
                  tracer: Tracer | None = None):
         self.router, self.tools = router, tools
@@ -16,6 +18,11 @@ class Agent:
         self.tracer = tracer or Tracer()
 
     def run(self, thread, user_text, role="user", latency_budget_ms=None):
+        """Return the reply text for `user_text`.
+
+        Returns "Blocked: ..." if the input fails a guardrail, and
+        "Stopped: step limit reached." after MAX_STEPS model calls without a final answer.
+        """
         try:
             guardrails.check_input(user_text)
         except guardrails.Blocked as e:

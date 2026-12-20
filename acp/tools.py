@@ -2,10 +2,14 @@
 
 
 class ToolError(Exception):
+    """Raised when a tool call is unknown, not allowed for the role, or has bad arguments."""
+
     pass
 
 
 class ToolRegistry:
+    """Holds tools with their argument schema and the roles allowed to call them."""
+
     def __init__(self):
         self._tools = {}
 
@@ -17,9 +21,12 @@ class ToolRegistry:
         return deco
 
     def names_for(self, role):
+        """Names of the tools this role may call."""
         return [n for n, (_, _, roles) in self._tools.items() if role in roles]
 
     def call(self, name, args, role):
+        """Validate the call, then run the tool. Raises ToolError on an unknown tool, a wrong role,
+        a missing or wrongly typed argument, or an extra argument."""
         if name not in self._tools:
             raise ToolError(f"unknown tool: {name}")
         fn, schema, roles = self._tools[name]
@@ -37,6 +44,7 @@ class ToolRegistry:
 
 
 def default_registry():
+    """A registry with four demo tools backed by fake data. `create_ticket` is admin only."""
     reg = ToolRegistry()
     orders = {"A100": "shipped, arrives Friday", "A200": "processing", "A300": "delivered"}
 

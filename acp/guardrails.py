@@ -9,10 +9,13 @@ PHONE = re.compile(r"\b\d{3}[-. ]?\d{3}[-. ]?\d{4}\b")
 
 
 class Blocked(Exception):
+    """Raised by check_input when the text is refused."""
+
     pass
 
 
 def check_input(text: str):
+    """Raise Blocked if the text looks like prompt injection or asks for credentials."""
     low = text.lower()
     for pat in INJECTION:
         if re.search(pat, low):

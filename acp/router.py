@@ -18,6 +18,8 @@ def complexity(prompt: str, n_tools: int = 0) -> int:
 
 
 class Router:
+    """Chooses a provider for each request from the providers it was given."""
+
     def __init__(self, providers: list[Provider]):
         if not providers:
             raise ValueError("need at least one provider")
