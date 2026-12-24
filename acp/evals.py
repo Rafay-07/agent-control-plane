@@ -18,11 +18,13 @@ CASES = [
 
 
 def build_agent():
+    """An Agent with a small and a large mock provider, the demo tools, in-memory storage and a fresh tracer."""
     providers = [MockProvider("small", 1, 0.0005, 200), MockProvider("large", 3, 0.01, 900)]
     return Agent(Router(providers), default_registry(), Memory(), Tracer())
 
 
 def run_evals():
+    """Run every case in CASES on a fresh agent. Returns one dict per case with answer_ok, tool_ok, cost and the question."""
     results = []
     for i, c in enumerate(CASES):
         agent = build_agent()

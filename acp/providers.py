@@ -5,6 +5,8 @@ from dataclasses import dataclass, field
 
 @dataclass
 class Response:
+    """One model reply: text, or a tool call to run, plus token counts for cost."""
+
     text: str = ""
     tool_call: dict | None = None      # {"name": str, "args": dict}
     tokens_in: int = 0
@@ -12,12 +14,15 @@ class Response:
 
 
 def count_tokens(text: str) -> int:
+    """Estimate the token count of text (never less than 1)."""
     # Rough estimate: 1 token ~ 4 characters. Good enough for cost tracking.
     return max(1, len(text) // 4)
 
 
 @dataclass
 class Provider:
+    """A model the router can pick. Holds its tier, price and latency; subclasses implement complete()."""
+
     name: str
     tier: int                 # 1 = small/cheap, 3 = strongest
     cost_per_1k: float        # dollars per 1,000 tokens
@@ -25,6 +30,7 @@ class Provider:
     script: list = field(default_factory=list)   # canned Responses (tests)
 
     def complete(self, messages: list[dict], tools: list[str]) -> Response:
+        """Return the next Response for these messages, given the tool names the caller may use."""
         raise NotImplementedError
 
 
@@ -43,6 +49,7 @@ class MockProvider(Provider):
     }
 
     def complete(self, messages, tools):
+        """Replay the next scripted Response if there is one, otherwise answer by keyword rules."""
         if self.script:
             r = self.script.pop(0)
             r.tokens_in = r.tokens_in or count_tokens(str(messages))
