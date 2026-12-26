@@ -163,3 +163,29 @@ def test_guardrails_block_other_patterns_and_pass_clean_text():
         with pytest.raises(guardrails.Blocked):
             guardrails.check_input(text)
     guardrails.check_input("Where is order A100?")      # no exception
+
+
+def test_workflow_runs_with_different_run_ids_do_not_share_checkpoints():
+    import sqlite3
+    db = sqlite3.connect(":memory:")
+    steps = [("a", lambda _: 1), ("b", lambda x: x + 10)]
+    assert Workflow("r1", steps, db=db).run() == 11
+    # A new run_id starts from scratch, so a changed step is actually executed.
+    steps2 = [("a", lambda _: 5), ("b", lambda x: x + 10)]
+    assert Workflow("r2", steps2, db=db).run() == 15
+    # The first run is still served from its own checkpoints.
+    assert Workflow("r1", steps2, db=db).run() == 11
+
+
+def test_workflow_checkpoints_survive_a_new_connection_on_disk(tmp_path):
+    path = str(tmp_path / "wf.sqlite")
+    Workflow("r1", [("a", lambda _: {"n": 1})], path=path).run()
+    calls = []
+    out = Workflow("r1", [("a", lambda _: calls.append(1) or {"n": 2})], path=path).run()
+    assert out == {"n": 1} and calls == []
+
+
+def test_redact_masks_several_values_and_leaves_clean_text_alone():
+    assert guardrails.redact("a@b.com and c.d+e@x.org") == "[email] and [email]"
+    assert guardrails.redact("call 416.890.1298 or 4168901298") == "call [phone] or [phone]"
+    assert guardrails.redact("Where is order A100?") == "Where is order A100?"
