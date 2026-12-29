@@ -189,3 +189,55 @@ def test_redact_masks_several_values_and_leaves_clean_text_alone():
     assert guardrails.redact("a@b.com and c.d+e@x.org") == "[email] and [email]"
     assert guardrails.redact("call 416.890.1298 or 4168901298") == "call [phone] or [phone]"
     assert guardrails.redact("Where is order A100?") == "Where is order A100?"
+
+
+def test_complexity_counts_each_signal_once_at_its_boundary():
+    assert complexity("x" * 400) == 1                     # length must be over 400
+    assert complexity("x" * 401) == 2
+    assert complexity("Please PLAN this") == 2            # hard words match case-insensitively
+    assert complexity("plan and analyze and compare") == 2   # several hard words still add one
+    assert complexity("hi", n_tools=2) == 1
+    assert complexity("hi", n_tools=3) == 2
+
+
+def test_names_for_hides_admin_tools_from_users():
+    reg = default_registry()
+    assert "create_ticket" not in reg.names_for("user")
+    assert "create_ticket" in reg.names_for("admin")
+    assert set(reg.names_for("user")) == {"lookup_order", "calculate", "get_weather"}
+    assert reg.names_for("nobody") == []
+
+
+def test_tool_errors_name_the_problem_and_unknown_tool_is_rejected():
+    reg = default_registry()
+    with pytest.raises(ToolError, match="unknown tool"):
+        reg.call("nope", {}, "admin")
+    with pytest.raises(ToolError, match="missing argument: order_id"):
+        reg.call("lookup_order", {}, "user")
+    with pytest.raises(ToolError, match="must be str"):
+        reg.call("lookup_order", {"order_id": 5}, "user")
+    with pytest.raises(ToolError, match="unexpected arguments"):
+        reg.call("lookup_order", {"order_id": "A1", "x": 1}, "user")
+    assert reg.call("lookup_order", {"order_id": "ZZZ"}, "user") == "not found"
+    assert reg.call("calculate", {"numbers": [1, 2, 3]}, "user") == "6"
+
+
+def test_recall_ranks_by_shared_words_and_honours_k():
+    m = Memory()
+    m.remember("t", "customer prefers email")
+    m.remember("t", "customer prefers email and morning calls")
+    m.remember("t", "unrelated note")
+    assert m.recall("t", "email morning calls") == ["customer prefers email and morning calls",
+                                                    "customer prefers email"]
+    assert m.recall("t", "customer", k=1) in (["customer prefers email"],
+                                              ["customer prefers email and morning calls"])
+    assert m.recall("t", "zzz") == []
+
+
+def test_tracer_count_by_kind_and_cost_ignores_events_without_cost():
+    t = Tracer()
+    t.log("model", cost=0.001)
+    t.log("model", cost=0.002)
+    t.log("tool")
+    assert t.count("model") == 2 and t.count("tool") == 1 and t.count("blocked") == 0
+    assert t.total_cost() == 0.003
